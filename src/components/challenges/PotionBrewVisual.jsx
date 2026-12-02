@@ -2,7 +2,13 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { playPotionPour } from '../../utils/audio';
 
-export default function PotionBrewVisual({ selectedOptionId, onSelectPotion }) {
+export default function PotionBrewVisual({ 
+  selectedOptionId, 
+  onSelectPotion,
+  isSimulating = false,
+  isResolved = false,
+  isCorrect = false
+}) {
   const potions = [
     {
       id: 'opt_a',
@@ -11,16 +17,16 @@ export default function PotionBrewVisual({ selectedOptionId, onSelectPotion }) {
       glow: 'rgba(46, 204, 113, 0.4)',
       hasSteam: false,
       bubbles: true,
-      tag: 'Burbujas doradas'
+      tag: 'Elixir Esmeralda'
     },
     {
       id: 'opt_b',
       name: 'Azul',
       color: '#3498DB',
       glow: 'rgba(52, 152, 219, 0.4)',
-      hasSteam: true,
+      hasSteam: false,
       bubbles: true,
-      tag: 'Veneno basilisco'
+      tag: 'Elixir Zafiro'
     },
     {
       id: 'opt_c',
@@ -29,7 +35,7 @@ export default function PotionBrewVisual({ selectedOptionId, onSelectPotion }) {
       glow: 'rgba(155, 89, 182, 0.6)',
       hasSteam: true, // Vapor plateado
       bubbles: true,
-      tag: '✨ Vapor plateado'
+      tag: 'Elixir Amatista'
     },
     {
       id: 'opt_d',
@@ -38,7 +44,7 @@ export default function PotionBrewVisual({ selectedOptionId, onSelectPotion }) {
       glow: 'rgba(230, 126, 34, 0.3)',
       hasSteam: false,
       bubbles: false,
-      tag: 'Sin vapor'
+      tag: 'Elixir Ámbar'
     }
   ];
 

@@ -6,6 +6,8 @@ import { playSuccess, playClick } from '../utils/audio';
 import { triggerHaptic } from '../utils/haptics';
 
 export default function CelebrationScreen({ session, onDiscoverAreas }) {
+  const displayScore = Math.min(500, Math.max(0, session.totalScore || 0));
+
   useEffect(() => {
     playSuccess();
     triggerHaptic('success');
@@ -91,14 +93,14 @@ export default function CelebrationScreen({ session, onDiscoverAreas }) {
             fontWeight: '900',
             color: 'var(--gold-light)'
           }}>
-            {session.totalScore || 0} / 500 pts
+            {displayScore} / 500 pts
           </span>
           <span style={{
             fontSize: '0.75rem',
             fontWeight: '600',
-            color: (session.totalScore || 0) >= 350 ? 'var(--success)' : 'var(--amber)'
+            color: displayScore >= 350 ? 'var(--success)' : 'var(--amber)'
           }}>
-            {(session.totalScore || 0) >= 350 
+            {displayScore >= 350 
               ? '✨ ¡Apto para Pegatina Oficial (≥ 350 pts)!' 
               : '📖 Entrenamiento Formativo (< 350 pts)'}
           </span>

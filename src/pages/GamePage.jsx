@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence } from 'framer-motion';
 
 // Componentes de las pantallas del juego
@@ -24,6 +24,7 @@ export default function GamePage() {
   const [currentScreen, setCurrentScreen] = useState('welcome');
   const [isLoaderActive, setIsLoaderActive] = useState(false);
   const [loaderMessage, setLoaderMessage] = useState('');
+  const isSavingRef = useRef(false);
 
   // 1. Recuperar sesión persistente de localStorage al montar
   useEffect(() => {
@@ -82,16 +83,18 @@ export default function GamePage() {
 
   // 6. Finalizar los 5 desafíos -> Sincronizar con Supabase y Celebración
   const handleFinishAllChallenges = async (completedChallenges, finalScore) => {
-    if (!session) return;
+    if (!session || isSavingRef.current) return;
+    isSavingRef.current = true;
 
-    const isEligible = finalScore >= 350;
+    const safeScore = Math.min(500, Math.max(0, finalScore));
+    const isEligible = safeScore >= 350;
     const code = isEligible 
       ? `TI-${(session.id || Date.now().toString(36)).slice(-6).toUpperCase()}`
       : null;
 
     const updated = {
       ...session,
-      totalScore: finalScore,
+      totalScore: safeScore,
       completedChallenges,
       verificationCode: code,
       completedAt: Date.now()
@@ -106,7 +109,7 @@ export default function GamePage() {
       await guardarParticipante({
         id: session.id,
         nombre: session.name,
-        puntuacion: finalScore,
+        puntuacion: safeScore,
         codigo_verificacion: code
       });
       console.log('[GamePage] Partida sincronizada exitosamente con Supabase.');

@@ -2,9 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Shield, Key, Lock, Search, RefreshCw, Award, 
-  Users, CheckCircle2, XCircle, LogOut, Download, AlertTriangle, Sparkles
+  Users, CheckCircle2, XCircle, LogOut, Download, AlertTriangle, Sparkles,
+  FlaskConical, Wand2, Grid, Eye, Scroll, Compass, Binary, Workflow, RotateCcw, Play, BookOpen
 } from 'lucide-react';
 import { consultarPorCodigo, obtenerTodosParticipantes } from '../services/supabaseClient';
+import { CHALLENGES } from '../data/challenges';
+import RuneSequenceVisual from '../components/challenges/RuneSequenceVisual';
+import PotionBrewVisual from '../components/challenges/PotionBrewVisual';
+import SpellToggleVisual from '../components/challenges/SpellToggleVisual';
+import EnchantedBoardVisual from '../components/challenges/EnchantedBoardVisual';
+import TreasureKeyVisual from '../components/challenges/TreasureKeyVisual';
+import MemoryMirrorVisual from '../components/challenges/MemoryMirrorVisual';
+import CipherDecoderVisual from '../components/challenges/CipherDecoderVisual';
+import MazePathVisual from '../components/challenges/MazePathVisual';
+import BinaryTorchesVisual from '../components/challenges/BinaryTorchesVisual';
+import FormulaPipelineVisual from '../components/challenges/FormulaPipelineVisual';
 import escudoImg from '../assets/escudo2.jpg';
 
 export default function AdminPage() {
@@ -15,7 +27,16 @@ export default function AdminPage() {
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
 
-  // Estados del panel
+  // Pestaña activa: 'stand' | 'sandbox'
+  const [activeTab, setActiveTab] = useState('stand');
+
+  // Estados del probador Sandbox de minijuegos
+  const [sandboxChallengeId, setSandboxChallengeId] = useState(4); // Inicia en El Tablero por defecto
+  const [sandboxSelectedOpt, setSandboxSelectedOpt] = useState(null);
+  const [sandboxIsSimulating, setSandboxIsSimulating] = useState(false);
+  const [sandboxFeedback, setSandboxFeedback] = useState(null);
+
+  // Estados del panel de stand
   const [participantes, setParticipantes] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -147,6 +168,48 @@ export default function AdminPage() {
     if (filterState === 'no_elegibles') return matchesSearch && (p.puntuacion || 0) < 350;
     return matchesSearch;
   });
+
+  // ==========================================
+  // HELPERS DEL LABORATORIO SANDBOX
+  // ==========================================
+  const currentSandboxChallenge = CHALLENGES.find(c => c.id === sandboxChallengeId) || CHALLENGES[0];
+
+  const handleSelectSandboxChallenge = (id) => {
+    setSandboxChallengeId(id);
+    setSandboxSelectedOpt(null);
+    setSandboxIsSimulating(false);
+    setSandboxFeedback(null);
+  };
+
+  const handleSandboxOption = (opt) => {
+    if (sandboxIsSimulating) return;
+    setSandboxSelectedOpt(opt.id);
+    setSandboxIsSimulating(true);
+    setSandboxFeedback(null);
+
+    const duration = ['tablero', 'laberinto', 'formula', 'hechizo'].includes(currentSandboxChallenge.slug)
+      ? 1600
+      : 800;
+
+    setTimeout(() => {
+      setSandboxIsSimulating(false);
+      setSandboxFeedback(opt.isCorrect ? 'correct' : 'incorrect');
+    }, duration);
+  };
+
+  const handleResetSandbox = () => {
+    setSandboxSelectedOpt(null);
+    setSandboxIsSimulating(false);
+    setSandboxFeedback(null);
+  };
+
+  const handleTriggerSandboxSimulation = () => {
+    if (sandboxIsSimulating) return;
+    setSandboxIsSimulating(true);
+    setTimeout(() => {
+      setSandboxIsSimulating(false);
+    }, 1600);
+  };
 
   // ==========================================
   // VISTA A: PANTALLA DE LOGIN ADMINISTRATIVO
@@ -436,15 +499,69 @@ export default function AdminPage() {
 
       <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '28px 20px' }}>
         
-        {/* 2. Sección de Verificación Rápida de Códigos (Para el Staff con el Estudiante enfrente) */}
-        <section style={{
-          backgroundColor: 'rgba(22, 36, 56, 0.9)',
-          border: '2px solid rgba(212, 168, 67, 0.4)',
-          borderRadius: '18px',
-          padding: '24px',
-          marginBottom: '32px',
-          boxShadow: '0 8px 30px rgba(0,0,0,0.5)'
+        {/* Selector de Pestañas: Stand vs Laboratorio Sandbox */}
+        <div style={{
+          display: 'flex',
+          gap: '12px',
+          marginBottom: '28px',
+          borderBottom: '1px solid rgba(212, 168, 67, 0.25)',
+          paddingBottom: '14px',
+          flexWrap: 'wrap'
         }}>
+          <button
+            onClick={() => setActiveTab('stand')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '10px 20px',
+              borderRadius: '10px',
+              backgroundColor: activeTab === 'stand' ? 'rgba(212, 168, 67, 0.2)' : 'transparent',
+              border: activeTab === 'stand' ? '1px solid var(--gold)' : '1px solid rgba(255, 255, 255, 0.1)',
+              color: activeTab === 'stand' ? 'var(--gold-light)' : 'var(--text-muted)',
+              fontFamily: 'var(--font-magic)',
+              fontSize: '0.88rem',
+              fontWeight: '700',
+              cursor: 'pointer'
+            }}
+          >
+            <Users size={16} />
+            <span>Gestión del Stand & Participantes</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('sandbox')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '10px 20px',
+              borderRadius: '10px',
+              backgroundColor: activeTab === 'sandbox' ? 'rgba(212, 168, 67, 0.2)' : 'transparent',
+              border: activeTab === 'sandbox' ? '1px solid var(--gold)' : '1px solid rgba(255, 255, 255, 0.1)',
+              color: activeTab === 'sandbox' ? 'var(--gold-light)' : 'var(--text-muted)',
+              fontFamily: 'var(--font-magic)',
+              fontSize: '0.88rem',
+              fontWeight: '700',
+              cursor: 'pointer'
+            }}
+          >
+            <Sparkles size={16} color="var(--gold)" />
+            <span>🧪 Probador de Minijuegos (Sandbox)</span>
+          </button>
+        </div>
+
+        {activeTab === 'stand' ? (
+          <>
+            {/* 2. Sección de Verificación Rápida de Códigos (Para el Staff con el Estudiante enfrente) */}
+            <section style={{
+              backgroundColor: 'rgba(22, 36, 56, 0.9)',
+              border: '2px solid rgba(212, 168, 67, 0.4)',
+              borderRadius: '18px',
+              padding: '24px',
+              marginBottom: '32px',
+              boxShadow: '0 8px 30px rgba(0,0,0,0.5)'
+            }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
             <Award size={20} color="var(--gold)" />
             <h2 style={{
@@ -793,7 +910,7 @@ export default function AdminPage() {
                         <td style={{ padding: '12px 14px', color: 'var(--text-muted)' }}>{idx + 1}</td>
                         <td style={{ padding: '12px 14px', fontWeight: '600', color: '#FFF' }}>{p.nombre}</td>
                         <td style={{ padding: '12px 14px', fontFamily: 'var(--font-magic)', fontWeight: '700', color: esApto ? '#2ECC71' : 'var(--gold-light)' }}>
-                          {p.puntuacion} pts
+                          {Math.min(500, Math.max(0, p.puntuacion || 0))} pts
                         </td>
                         <td style={{ padding: '12px 14px', fontFamily: 'monospace', fontSize: '0.95rem', color: esApto ? 'var(--gold-light)' : 'var(--text-muted)' }}>
                           {p.codigo_verificacion || '—'}
@@ -831,6 +948,413 @@ export default function AdminPage() {
             </table>
           </div>
         </section>
+      </>
+    ) : (
+      /* ========================================================= */
+      /* PESTAÑA B: LABORATORIO / SANDBOX DE TODOS LOS MINIJUEGOS  */
+      /* ========================================================= */
+      <section style={{
+        backgroundColor: 'rgba(22, 36, 56, 0.9)',
+        border: '2px solid rgba(212, 168, 67, 0.4)',
+        borderRadius: '18px',
+        padding: '24px',
+        boxShadow: '0 8px 30px rgba(0,0,0,0.5)'
+      }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '14px',
+          marginBottom: '20px'
+        }}>
+          <div>
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: 'rgba(212, 168, 67, 0.15)',
+              border: '1px solid var(--gold)',
+              borderRadius: '20px',
+              padding: '4px 12px',
+              fontSize: '0.78rem',
+              color: 'var(--gold-light)',
+              fontWeight: '700',
+              marginBottom: '6px'
+            }}>
+              <Sparkles size={14} color="var(--gold)" />
+              ENTORNO DE PRUEBAS AISLADO (SIN LÍMITES NI BLOQUEOS)
+            </div>
+            <h2 style={{ fontFamily: 'var(--font-magic)', color: '#FFF', fontSize: '1.4rem' }}>
+              Laboratorio de Minijuegos Gamificados
+            </h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+              Prueba cada acertijo individualmente, verifica las animaciones de simulación y afina la experiencia sin afectar el progreso real de los jugadores.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              onClick={handleResetSandbox}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 14px',
+                borderRadius: '8px',
+                backgroundColor: 'rgba(212, 168, 67, 0.15)',
+                border: '1px solid var(--gold)',
+                color: 'var(--gold-light)',
+                fontSize: '0.82rem',
+                fontWeight: '700',
+                cursor: 'pointer'
+              }}
+            >
+              <RotateCcw size={14} />
+              <span>Reiniciar Reto</span>
+            </button>
+
+            <button
+              onClick={handleTriggerSandboxSimulation}
+              disabled={sandboxIsSimulating}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 14px',
+                borderRadius: '8px',
+                background: 'linear-gradient(135deg, #D4A843 0%, #9A7725 100%)',
+                border: 'none',
+                color: '#120B02',
+                fontSize: '0.82rem',
+                fontWeight: '700',
+                cursor: 'pointer'
+              }}
+            >
+              <Play size={14} fill="#120B02" />
+              <span>{sandboxIsSimulating ? 'Simulando...' : 'Forzar Simulación'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Selector de los 10 Desafíos */}
+        <div style={{
+          display: 'flex',
+          gap: '8px',
+          overflowX: 'auto',
+          paddingBottom: '12px',
+          marginBottom: '24px',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.08)'
+        }}>
+          {CHALLENGES.map((c) => {
+            const isSelected = c.id === sandboxChallengeId;
+            return (
+              <button
+                key={c.id}
+                onClick={() => handleSelectSandboxChallenge(c.id)}
+                style={{
+                  flexShrink: 0,
+                  padding: '8px 14px',
+                  borderRadius: '10px',
+                  backgroundColor: isSelected ? 'rgba(212, 168, 67, 0.25)' : 'rgba(8, 13, 20, 0.6)',
+                  border: isSelected ? '2px solid var(--gold)' : '1px solid rgba(255, 255, 255, 0.1)',
+                  color: isSelected ? '#FFF' : 'var(--text-muted)',
+                  fontFamily: 'var(--font-magic)',
+                  fontSize: '0.82rem',
+                  fontWeight: isSelected ? '700' : '500',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <span>#{c.id}</span>
+                <span>{c.title}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Contenedor del Desafío Activo */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+          gap: '24px',
+          alignItems: 'start'
+        }}>
+          {/* Tarjeta Visual y Pregunta */}
+          <div className="parchment-card" style={{ padding: '20px 18px' }}>
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: 'rgba(212, 168, 67, 0.15)',
+              border: '1px solid rgba(212, 168, 67, 0.3)',
+              padding: '4px 10px',
+              borderRadius: '20px',
+              fontSize: '0.75rem',
+              color: 'var(--text-parchment-muted)',
+              fontWeight: '600',
+              marginBottom: '10px'
+            }}>
+              <Sparkles size={12} color="var(--gold)" />
+              {currentSandboxChallenge.tiSkill}
+            </div>
+
+            <h3 style={{
+              fontFamily: 'var(--font-magic)',
+              fontSize: '1.25rem',
+              color: 'var(--crimson)',
+              marginBottom: '8px'
+            }}>
+              #{currentSandboxChallenge.id}. {currentSandboxChallenge.title}
+            </h3>
+
+            <p style={{
+              fontSize: '0.88rem',
+              lineHeight: '1.45',
+              color: 'var(--text-parchment)',
+              marginBottom: '14px',
+              whiteSpace: 'pre-line'
+            }}>
+              {currentSandboxChallenge.question}
+            </p>
+
+            {/* Renderizado del Widget Específico */}
+            {currentSandboxChallenge.slug === 'runas' && (
+              <RuneSequenceVisual
+                selectedOptionId={sandboxSelectedOpt}
+                isSimulating={sandboxIsSimulating}
+                isResolved={Boolean(sandboxFeedback)}
+              />
+            )}
+
+            {currentSandboxChallenge.slug === 'pocion' && (
+              <PotionBrewVisual
+                selectedOptionId={sandboxSelectedOpt}
+                isSimulating={sandboxIsSimulating}
+                isResolved={Boolean(sandboxFeedback)}
+                isCorrect={sandboxFeedback === 'correct'}
+                onSelectPotion={(optId) => {
+                  const opt = currentSandboxChallenge.options.find(o => o.id === optId);
+                  if (opt) handleSandboxOption(opt);
+                }}
+              />
+            )}
+
+            {currentSandboxChallenge.slug === 'hechizo' && (
+              <SpellToggleVisual
+                selectedOptionId={sandboxSelectedOpt}
+                isSimulating={sandboxIsSimulating}
+                isResolved={Boolean(sandboxFeedback)}
+              />
+            )}
+
+            {currentSandboxChallenge.slug === 'tablero' && (
+              <EnchantedBoardVisual
+                selectedOptionId={sandboxSelectedOpt}
+                isSimulating={sandboxIsSimulating}
+                isResolved={Boolean(sandboxFeedback)}
+                isCorrect={sandboxFeedback === 'correct'}
+                allowManualSimulation={true}
+                onSelectCell={(r, c) => {
+                  if (r === 3 && c === 2) {
+                    const opt = currentSandboxChallenge.options.find(o => o.id === 'opt_a');
+                    if (opt) handleSandboxOption(opt);
+                  }
+                }}
+              />
+            )}
+
+            {currentSandboxChallenge.slug === 'tesoro' && (
+              <TreasureKeyVisual
+                selectedOptionId={sandboxSelectedOpt}
+                isSimulating={sandboxIsSimulating}
+                isResolved={Boolean(sandboxFeedback)}
+                onSelectKey={(optId) => {
+                  const opt = currentSandboxChallenge.options.find(o => o.id === optId);
+                  if (opt) handleSandboxOption(opt);
+                }}
+              />
+            )}
+
+            {currentSandboxChallenge.slug === 'memoria' && (
+              <MemoryMirrorVisual
+                selectedOptionId={sandboxSelectedOpt}
+                isSimulating={sandboxIsSimulating}
+                isResolved={Boolean(sandboxFeedback)}
+              />
+            )}
+
+            {currentSandboxChallenge.slug === 'alfabeto' && (
+              <CipherDecoderVisual
+                selectedOptionId={sandboxSelectedOpt}
+                isSimulating={sandboxIsSimulating}
+                isResolved={Boolean(sandboxFeedback)}
+              />
+            )}
+
+            {currentSandboxChallenge.slug === 'laberinto' && (
+              <MazePathVisual
+                selectedOptionId={sandboxSelectedOpt}
+                isSimulating={sandboxIsSimulating}
+                isResolved={Boolean(sandboxFeedback)}
+                isCorrect={sandboxFeedback === 'correct'}
+                allowManualSimulation={true}
+              />
+            )}
+
+            {currentSandboxChallenge.slug === 'codigo' && (
+              <BinaryTorchesVisual
+                selectedOptionId={sandboxSelectedOpt}
+                isSimulating={sandboxIsSimulating}
+                isResolved={Boolean(sandboxFeedback)}
+                isCorrect={sandboxFeedback === 'correct'}
+              />
+            )}
+
+            {currentSandboxChallenge.slug === 'formula' && (
+              <FormulaPipelineVisual
+                selectedOptionId={sandboxSelectedOpt}
+                isSimulating={sandboxIsSimulating}
+                isResolved={Boolean(sandboxFeedback)}
+                isCorrect={sandboxFeedback === 'correct'}
+              />
+            )}
+
+            {/* Opciones Interactivas en el Sandbox */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '14px' }}>
+              {currentSandboxChallenge.options.map((opt) => {
+                const isSelected = sandboxSelectedOpt === opt.id;
+                const isCorrect = opt.isCorrect;
+
+                let borderColor = 'var(--border-parchment)';
+                let bgColor = '#FFFDF7';
+
+                if (sandboxFeedback) {
+                  if (isCorrect) {
+                    borderColor = 'var(--success)';
+                    bgColor = 'rgba(46, 204, 113, 0.15)';
+                  } else if (isSelected) {
+                    borderColor = 'var(--crimson)';
+                    bgColor = 'rgba(231, 76, 60, 0.15)';
+                  }
+                } else if (isSelected) {
+                  borderColor = 'var(--crimson)';
+                  bgColor = '#FFF5E0';
+                }
+
+                return (
+                  <button
+                    key={opt.id}
+                    disabled={sandboxIsSimulating}
+                    onClick={() => handleSandboxOption(opt)}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: '10px',
+                      border: `2px solid ${borderColor}`,
+                      backgroundColor: bgColor,
+                      color: 'var(--text-parchment)',
+                      textAlign: 'left',
+                      fontSize: '0.88rem',
+                      fontWeight: isSelected ? '700' : '500',
+                      cursor: sandboxIsSimulating ? 'not-allowed' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      boxShadow: isSelected ? '0 2px 8px rgba(0,0,0,0.1)' : 'none',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <span>{opt.label}</span>
+                    {isSelected && sandboxIsSimulating && (
+                      <span style={{ fontSize: '0.75rem', color: 'var(--crimson)', fontStyle: 'italic', fontWeight: 'bold' }}>
+                        ✨ Conjurando...
+                      </span>
+                    )}
+                    {sandboxFeedback && isCorrect && (
+                      <span style={{ fontSize: '0.75rem', color: 'var(--success)', fontWeight: 'bold' }}>
+                        ✓ Correcta
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Panel Lateral: Veredicto Didáctico & Explicación Universitaria */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {sandboxFeedback && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                style={{
+                  padding: '18px',
+                  borderRadius: '14px',
+                  backgroundColor: sandboxFeedback === 'correct' ? 'rgba(46, 204, 113, 0.12)' : 'rgba(231, 76, 60, 0.12)',
+                  border: `1px solid ${sandboxFeedback === 'correct' ? 'var(--success)' : 'var(--crimson)'}`
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                  {sandboxFeedback === 'correct' ? (
+                    <>
+                      <CheckCircle2 size={22} color="var(--success)" />
+                      <strong style={{ color: '#2ECC71', fontSize: '1rem' }}>¡Hechizo Acertado! (+100 pts)</strong>
+                    </>
+                  ) : (
+                    <>
+                      <XCircle size={22} color="#FF7675" />
+                      <strong style={{ color: '#FF7675', fontSize: '1rem' }}>Respuesta Incorrecta</strong>
+                    </>
+                  )}
+                </div>
+                <p style={{ fontSize: '0.86rem', color: '#CBD5E1', lineHeight: '1.5' }}>
+                  {sandboxFeedback === 'correct'
+                    ? 'La simulación en el widget confirmó la exactitud de tu deducción.'
+                    : 'La rutina visual ejecutó el flujo para mostrarte por qué falló el conjuro.'}
+                </p>
+              </motion.div>
+            )}
+
+            <div style={{
+              backgroundColor: 'rgba(8, 13, 20, 0.65)',
+              border: '1px solid rgba(212, 168, 67, 0.25)',
+              borderRadius: '14px',
+              padding: '20px'
+            }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                color: 'var(--gold-light)',
+                fontSize: '0.85rem',
+                fontFamily: 'var(--font-magic)',
+                marginBottom: '8px'
+              }}>
+                <BookOpen size={15} />
+                Fundamento Tecnológico (UIDE TI)
+              </div>
+              <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '12px' }}>
+                {currentSandboxChallenge.explanation}
+              </p>
+              <div style={{
+                fontSize: '0.78rem',
+                color: '#94A3B8',
+                backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                borderLeft: '3px solid var(--gold)'
+              }}>
+                <strong>Pista Mágica disponible para el jugador:</strong><br />
+                {currentSandboxChallenge.hint}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    )}
       </div>
     </div>
   );

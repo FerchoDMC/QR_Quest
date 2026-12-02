@@ -4,6 +4,7 @@ import { Award, CheckCircle } from 'lucide-react';
 
 export default function StickerScreen({ session }) {
   const code = (session.id || 'TI-QUEST').slice(-6).toUpperCase();
+  const displayScore = Math.min(500, Math.max(0, session.totalScore || 0));
 
   return (
     <motion.div
@@ -80,7 +81,7 @@ export default function StickerScreen({ session }) {
           </h3>
 
           {/* Condición de Entrega según Umbral de 350 pts */}
-          {(session.totalScore || 0) >= 350 ? (
+          {displayScore >= 350 ? (
             <>
               <p style={{
                 fontSize: '0.88rem',
@@ -88,7 +89,7 @@ export default function StickerScreen({ session }) {
                 lineHeight: '1.4',
                 marginBottom: '16px'
               }}>
-                Ha superado con honor las pruebas del Desafío Mágico alcanzando <strong>{session.totalScore || 0} / 500 puntos</strong>.
+                Ha superado con honor las pruebas del Desafío Mágico alcanzando <strong>{displayScore} / 500 puntos</strong>.
               </p>
 
               {/* Código de Verificación para el Staff */}
@@ -141,7 +142,7 @@ export default function StickerScreen({ session }) {
                 lineHeight: '1.4',
                 marginBottom: '16px'
               }}>
-                Ha completado los desafíos con <strong>{session.totalScore || 0} / 500 puntos</strong>. El umbral para obtener la pegatina holográfica es de <strong>350 puntos</strong>.
+                Ha completado los desafíos con <strong>{displayScore} / 500 puntos</strong>. El umbral para obtener la pegatina holográfica es de <strong>350 puntos</strong>.
               </p>
 
               <div style={{

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Sparkles, Shield, Hourglass, HelpCircle, CheckCircle2, 
@@ -36,23 +36,27 @@ export default function ChallengeRunner({
   const [isShieldActive, setIsShieldActive] = useState(session.isShieldActive || false);
   const [attemptsLeft, setAttemptsLeft] = useState(session.attemptsLeft ?? 2);
   const [isPhoenixRescue, setIsPhoenixRescue] = useState(false);
+  const [isSimulating, setIsSimulating] = useState(false);
+  const isAdvancingRef = useRef(false);
 
   // Temporizador activo por desafío
   const [timeLeft, setTimeLeft] = useState(challenge.durationSecs || 45);
 
   // Reiniciar estado local al cambiar de desafío
   useEffect(() => {
+    isAdvancingRef.current = false;
     setSelectedOption(null);
     setFeedbackState(null);
     setDiscardedOptions([]);
     setAttemptsLeft(2);
     setIsPhoenixRescue(false);
+    setIsSimulating(false);
     setTimeLeft(challenge.durationSecs || 45);
   }, [session.currentStepIndex, challenge.durationSecs]);
 
   // Cuenta regresiva del reloj
   useEffect(() => {
-    if (feedbackState?.type === 'success' || attemptsLeft <= 0) return;
+    if (feedbackState?.type === 'success' || attemptsLeft <= 0 || isSimulating) return;
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -63,15 +67,10 @@ export default function ChallengeRunner({
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [feedbackState, attemptsLeft]);
+  }, [feedbackState, attemptsLeft, isSimulating]);
 
-  // Manejo de selección de respuesta
-  const handleSelectOption = (option) => {
-    if (feedbackState?.type === 'success' || attemptsLeft <= 0) return;
-    if (discardedOptions.includes(option.id)) return;
-
-    setSelectedOption(option.id);
-
+  // Lógica de evaluación y despliegue de veredicto
+  const executeResolution = (option) => {
     if (option.isCorrect) {
       // RESPUESTA CORRECTA: 100 pts (1er intento), 60 pts (2do intento o Fénix)
       playSuccess();
@@ -127,8 +126,31 @@ export default function ChallengeRunner({
     }
   };
 
+  // Manejo de selección de respuesta con fase de simulación
+  const handleSelectOption = (option) => {
+    if (feedbackState?.type === 'success' || attemptsLeft <= 0 || isSimulating) return;
+    if (discardedOptions.includes(option.id)) return;
+
+    setSelectedOption(option.id);
+    setIsSimulating(true);
+
+    // Duración de la simulación visual antes de abrir el modal:
+    // Tablero, Laberinto, Fórmula y Hechizo ejecutan animación completa de ~1.5s
+    const simulationDuration = ['tablero', 'laberinto', 'formula', 'hechizo'].includes(challenge.slug)
+      ? 1600
+      : 800;
+
+    setTimeout(() => {
+      setIsSimulating(false);
+      executeResolution(option);
+    }, simulationDuration);
+  };
+
   // Avanzar al siguiente reto
   const handleAdvance = (isSuccess) => {
+    if (isAdvancingRef.current) return;
+    isAdvancingRef.current = true;
+
     playClick();
     triggerHaptic('light');
 
@@ -136,7 +158,17 @@ export default function ChallengeRunner({
     const earnedPoints = isSuccess 
       ? (feedbackState?.pointsEarned ?? (isPhoenixRescue ? 60 : (attemptsLeft === 2 ? 100 : 60))) 
       : 0;
-    const nextTotalScore = (session.totalScore || 0) + earnedPoints;
+
+    // Garantizar que cada desafío se compute una sola vez (evita duplicación por toques rápidos)
+    const scoreMap = new Map();
+    (session.completedChallenges || []).forEach(c => {
+      scoreMap.set(c.challengeId, c.scoreEarned || 0);
+    });
+    scoreMap.set(challenge.id, earnedPoints);
+
+    // Suma matemática real con tope estricto de 500 pts (máximo 5 desafíos x 100 pts)
+    const calculatedTotalScore = Array.from(scoreMap.values()).reduce((sum, pts) => sum + pts, 0);
+    const nextTotalScore = Math.min(500, Math.max(0, calculatedTotalScore));
 
     const completedRecord = {
       challengeId: challenge.id,
@@ -145,7 +177,10 @@ export default function ChallengeRunner({
       scoreEarned: earnedPoints
     };
 
-    const updatedCompleted = [...session.completedChallenges, completedRecord];
+    const updatedCompleted = [
+      ...(session.completedChallenges || []).filter(c => c.challengeId !== challenge.id),
+      completedRecord
+    ];
 
     if (nextIndex >= session.assignedChallengeIds.length) {
       // Completó los 5 desafíos
@@ -383,12 +418,19 @@ export default function ChallengeRunner({
 
           {/* Widgets Visuales Interactivos Específicos por Minijuego */}
           {challenge.slug === 'runas' && (
-            <RuneSequenceVisual selectedOptionId={selectedOption} />
+            <RuneSequenceVisual 
+              selectedOptionId={selectedOption} 
+              isSimulating={isSimulating}
+              isResolved={Boolean(feedbackState)}
+            />
           )}
 
           {challenge.slug === 'pocion' && (
             <PotionBrewVisual
               selectedOptionId={selectedOption}
+              isSimulating={isSimulating}
+              isResolved={Boolean(feedbackState)}
+              isCorrect={feedbackState?.type === 'success'}
               onSelectPotion={(optId) => {
                 const opt = challenge.options.find(o => o.id === optId);
                 if (opt) handleSelectOption(opt);
@@ -398,14 +440,18 @@ export default function ChallengeRunner({
 
           {challenge.slug === 'hechizo' && (
             <SpellToggleVisual
-              solActive={selectedOption === 'opt_c' || selectedOption === 'opt_b' || selectedOption === null}
-              lunaActive={selectedOption === 'opt_b' || selectedOption === 'opt_d'}
+              selectedOptionId={selectedOption}
+              isSimulating={isSimulating}
+              isResolved={Boolean(feedbackState)}
             />
           )}
 
           {challenge.slug === 'tablero' && (
             <EnchantedBoardVisual
               selectedOptionId={selectedOption}
+              isSimulating={isSimulating}
+              isResolved={Boolean(feedbackState)}
+              isCorrect={feedbackState?.type === 'success'}
               onSelectCell={(r, c) => {
                 if (r === 3 && c === 2) {
                   const opt = challenge.options.find(o => o.id === 'opt_a');
@@ -418,6 +464,8 @@ export default function ChallengeRunner({
           {challenge.slug === 'tesoro' && (
             <TreasureKeyVisual
               selectedOptionId={selectedOption}
+              isSimulating={isSimulating}
+              isResolved={Boolean(feedbackState)}
               onSelectKey={(optId) => {
                 const opt = challenge.options.find(o => o.id === optId);
                 if (opt) handleSelectOption(opt);
@@ -428,29 +476,44 @@ export default function ChallengeRunner({
           {challenge.slug === 'memoria' && (
             <MemoryMirrorVisual
               selectedOptionId={selectedOption}
-              onSelectCard={(cardId) => {
-                if (cardId === 'pos_2') {
-                  const opt = challenge.options.find(o => o.id === 'opt_b');
-                  if (opt) handleSelectOption(opt);
-                }
-              }}
+              isSimulating={isSimulating}
+              isResolved={Boolean(feedbackState)}
             />
           )}
 
           {challenge.slug === 'alfabeto' && (
-            <CipherDecoderVisual selectedOptionId={selectedOption} />
+            <CipherDecoderVisual 
+              selectedOptionId={selectedOption} 
+              isSimulating={isSimulating}
+              isResolved={Boolean(feedbackState)}
+            />
           )}
 
           {challenge.slug === 'laberinto' && (
-            <MazePathVisual selectedOptionId={selectedOption} />
+            <MazePathVisual 
+              selectedOptionId={selectedOption} 
+              isSimulating={isSimulating}
+              isResolved={Boolean(feedbackState)}
+              isCorrect={feedbackState?.type === 'success'}
+            />
           )}
 
           {challenge.slug === 'codigo' && (
-            <BinaryTorchesVisual selectedOptionId={selectedOption} />
+            <BinaryTorchesVisual 
+              selectedOptionId={selectedOption} 
+              isSimulating={isSimulating}
+              isResolved={Boolean(feedbackState)}
+              isCorrect={feedbackState?.type === 'success'}
+            />
           )}
 
           {challenge.slug === 'formula' && (
-            <FormulaPipelineVisual selectedOptionId={selectedOption} />
+            <FormulaPipelineVisual 
+              selectedOptionId={selectedOption} 
+              isSimulating={isSimulating}
+              isResolved={Boolean(feedbackState)}
+              isCorrect={feedbackState?.type === 'success'}
+            />
           )}
 
           {/* Opciones Interactivas */}
@@ -462,7 +525,7 @@ export default function ChallengeRunner({
               return (
                 <button
                   key={opt.id}
-                  disabled={isDiscarded || feedbackState?.type === 'success'}
+                  disabled={isDiscarded || feedbackState?.type === 'success' || isSimulating}
                   onClick={() => handleSelectOption(opt)}
                   style={{
                     padding: '12px 14px',
@@ -481,16 +544,22 @@ export default function ChallengeRunner({
                     textAlign: 'left',
                     fontSize: '0.88rem',
                     fontWeight: isSelected ? '700' : '500',
-                    cursor: isDiscarded ? 'not-allowed' : 'pointer',
+                    cursor: (isDiscarded || isSimulating) ? 'not-allowed' : 'pointer',
                     textDecoration: isDiscarded ? 'line-through' : 'none',
                     transition: 'all 0.15s ease',
                     boxShadow: isSelected ? '0 2px 8px rgba(0,0,0,0.1)' : 'none',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between'
+                    justifyContent: 'space-between',
+                    opacity: isSimulating && !isSelected ? 0.6 : 1
                   }}
                 >
                   <span>{opt.label}</span>
+                  {isSelected && isSimulating && (
+                    <span style={{ fontSize: '0.72rem', color: 'var(--crimson)', fontStyle: 'italic', fontWeight: 'bold' }}>
+                      ✨ Conjurando...
+                    </span>
+                  )}
                   {isDiscarded && <span style={{ fontSize: '0.72rem', fontStyle: 'italic' }}>Descartada</span>}
                 </button>
               );
